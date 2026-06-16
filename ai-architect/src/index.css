@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+}
+
+body{
+  font-family: "Inter", sans-serif;
+  background:#ECE9E2;
+  color:#1E3522;
+}
+
+a{
+  text-decoration:none;
+  color:inherit;
+}
+
+button{
+  border:none;
+  outline:none;
+  cursor:pointer;
+}
+
+input{
+  outline:none;
+}
+
+.workspace-input {
+  width: 100%;
+  background: #171c18;
+  border: 1px solid #223b1f;
+  border-radius: 14px;
+  padding: 14px 16px;
+  color: white;
+  transition: 0.3s;
+}
+
+.workspace-input:focus {
+  outline: none;
+  border-color: #8b5cf6;
+}
