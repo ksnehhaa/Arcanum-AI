@@ -1,9 +1,17 @@
 import React from "react";
-import { FiFolder, FiHeart } from "react-icons/fi";
+import { FiFolder, FiHeart, FiTrash2 } from "react-icons/fi";
 
-const ProjectCard = ({ data, darkMode }) => {
+const ProjectCard = ({
+  data,
+  darkMode,
+  onOpen,
+  onDelete,
+  onToggleFavourite,
+  onToggleStatus,
+}) => {
   return (
     <div
+      onClick={onOpen}
       className={`group relative flex flex-col p-6 md:p-7 aspect-square rounded-[24px] border transition-all duration-300 ease-out will-change-transform cursor-pointer hover:-translate-y-1 ${
         darkMode
           ? "bg-[#131815] border-[#1E2A22] hover:border-emerald-500/50 hover:shadow-[0_10px_30px_-10px_rgba(16,185,129,0.15)]"
@@ -22,7 +30,17 @@ const ProjectCard = ({ data, darkMode }) => {
           <FiFolder className="text-base" />
         </div>
 
-        <span
+        <button
+          type="button"
+          title={
+            data.status === "Ongoing"
+              ? "Click to mark as completed"
+              : "Click to mark as ongoing"
+          }
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleStatus?.();
+          }}
           className={`text-[10px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-md transition-all ${
             data.status === "Ongoing"
               ? darkMode
@@ -34,13 +52,13 @@ const ProjectCard = ({ data, darkMode }) => {
           }`}
         >
           {data.status}
-        </span>
+        </button>
       </div>
 
       {/* TYPOGRAPHY CENTER CONTENT BODY */}
       <div className="mt-6 flex-1 flex flex-col justify-start">
         <h3
-          className={`text-[16px] font-bold tracking-tight leading-snug transition-colors duration-200 ${
+          className={`text-[16px] font-bold tracking-tight leading-snug line-clamp-2 transition-colors duration-200 ${
             darkMode
               ? "text-white group-hover:text-emerald-400"
               : "text-[#1D3523] group-hover:text-[#223B1F]"
@@ -68,14 +86,42 @@ const ProjectCard = ({ data, darkMode }) => {
       >
         <span>Edited {data.time}</span>
 
-        <button 
-          onClick={(e) => e.stopPropagation()} 
-          className={`transition-all duration-200 active:scale-95 ${
-            darkMode ? "text-[#636E65] hover:text-rose-400" : "text-[#889489] hover:text-rose-600"
-          }`}
-        >
-          <FiHeart className="text-base stroke-[2]" />
-        </button>
+        <div className="flex items-center gap-3">
+          {onDelete && (
+            <button
+              type="button"
+              title="Delete project"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              className={`transition-all duration-200 active:scale-95 ${
+                darkMode ? "text-[#636E65] hover:text-red-400" : "text-[#889489] hover:text-red-600"
+              }`}
+            >
+              <FiTrash2 className="text-base stroke-[2]" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            title={data.favourite ? "Remove from favourites" : "Add to favourites"}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavourite?.();
+            }}
+            className={`transition-all duration-200 active:scale-95 ${
+              data.favourite
+                ? darkMode ? "text-rose-400" : "text-rose-600"
+                : darkMode ? "text-[#636E65] hover:text-rose-400" : "text-[#889489] hover:text-rose-600"
+            }`}
+          >
+            <FiHeart
+              className="text-base stroke-[2]"
+              fill={data.favourite ? "currentColor" : "none"}
+            />
+          </button>
+        </div>
       </div>
     </div>
   );

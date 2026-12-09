@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { FcGoogle } from "react-icons/fc";
 import { FaApple } from "react-icons/fa";
@@ -7,6 +8,66 @@ import dashpic from "../assets/dashpic.jpg";
 
 const Login = () => {
   const navigate = useNavigate();
+
+const [email, setEmail] = useState("");
+const [password, setPassword] = useState("");
+const [loading, setLoading] = useState(false);
+const [error, setError] = useState("");
+
+useEffect(() => {
+  const token = localStorage.getItem("token");
+
+  if (token) {
+    navigate("/dashboard");
+  }
+}, [navigate]);
+
+const handleLogin = async (e) => {
+  e.preventDefault();
+
+  setLoading(true);
+  setError("");
+
+  try {
+    const response = await fetch(
+      "http://localhost:5000/api/auth/login",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Login failed"
+      );
+    }
+
+    localStorage.setItem(
+      "token",
+      data.token
+    );
+
+    localStorage.setItem(
+      "user",
+      JSON.stringify(data.user)
+    );
+
+    navigate("/dashboard");
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="min-h-screen w-screen bg-[#ECE9E2] flex items-center justify-center px-4 py-6 overflow-hidden">
@@ -108,7 +169,7 @@ const Login = () => {
 
               {/* FORM */}
               <form
-                onSubmit={(e) => e.preventDefault()}
+                onSubmit={handleLogin}
                 className="space-y-7"
               >
                 
@@ -121,6 +182,10 @@ const Login = () => {
 
                   <input
                     type="email"
+                    value={email}
+                    onChange={(e) =>
+                    setEmail(e.target.value)
+                    }
                     placeholder="name@example.com"
                     className="
                       w-full h-[62px] px-6 rounded-2xl border
@@ -151,8 +216,12 @@ const Login = () => {
                   </div>
 
                   <input
-                    type="password"
-                    placeholder="••••••••"
+                  type="password"
+                  value={password}
+                  onChange={(e) =>
+                  setPassword(e.target.value)
+                  }
+                  placeholder="••••••••"
                     className="
                       w-full h-[62px] px-6 rounded-2xl border
                       border-[#D8D3CA] bg-white text-[16px]
@@ -163,12 +232,16 @@ const Login = () => {
                     "
                   />
                 </div>
-
+                {error && (
+                  <div className="text-red-600 text-sm">
+                  {error}
+                </div>
+                 )}
                 {/* SIGN IN BUTTON */}
                 <div className="pt-2">
                   <button
-                    onClick={() => navigate("/dashboard")}
                     type="submit"
+                    disabled={loading}
                     className="
                       w-full h-[62px] rounded-2xl
                       bg-gradient-to-r from-[#183318]
@@ -179,7 +252,9 @@ const Login = () => {
                       transition-all duration-300
                     "
                   >
-                    Sign In
+                    {loading
+                       ? "Signing In..."
+                       : "Sign In"}
                   </button>
                 </div>
               </form>
@@ -257,9 +332,14 @@ const Login = () => {
               {/* FOOTER */}
               <div className="mt-14 text-center text-[16px] text-[#737B73]">
                 Don’t have an account?{" "}
-                <span className="font-semibold text-[#223B1F] hover:underline cursor-pointer">
-                  Create one for free
-                </span>
+                <span
+  onClick={() =>
+    navigate("/signup")
+  }
+  className="font-semibold text-[#223B1F] hover:underline cursor-pointer"
+>
+  Create one for free
+</span>
               </div>
 
             </div>

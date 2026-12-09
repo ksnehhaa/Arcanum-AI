@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import ProjectCard from "../components/ProjectCard";
+import { listProjects, deleteProject, updateProject } from "../api/projectApi";
 
 import {
   FiPlus,
@@ -12,10 +14,14 @@ import {
 } from "react-icons/fi";
 
 const Dashboard = () => {
+  const navigate = useNavigate();
+
   const [activeTab, setActiveTab] = useState("All Projects");
   const [darkMode, setDarkMode] = useState(true); 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
+  const user = JSON.parse(
+  localStorage.getItem("user")
+  );
   const tabs = [
     { id: "All Projects", label: "All Projects", icon: <FiLayout /> },
     { id: "Ongoing", label: "Ongoing", icon: <FiClock /> },
@@ -23,22 +29,78 @@ const Dashboard = () => {
     { id: "Favourites", label: "Favourites", icon: <FiHeart /> },
   ];
 
-  const samples = [
-    {
-      id: 1,
-      title: "Modernist Villa Oasis",
-      desc: "Residential interior layouts optimized using AI planning systems.",
-      status: "Ongoing",
-      time: "2 hrs ago",
-    },
-    {
-      id: 2,
-      title: "Neo Classical Pavilion",
-      desc: "High-performance sustainable spatial composition.",
-      status: "Completed",
-      time: "3 days ago",
-    },
-  ];
+  /* ---------------- SAVED PROJECTS ---------------- */
+  const [projects, setProjects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+            listProjects()
+      .then((data) => {
+        if (cancelled) return;
+        if (!Array.isArray(data.projects)) {
+          throw new Error("The server sent an unexpected reply.");
+        }
+        setProjects(data.projects);
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProjects(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const timeAgo = (iso) => {
+    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins} min ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `${hrs} hr${hrs > 1 ? "s" : ""} ago`;
+    const days = Math.round(hrs / 24);
+    return `${days} day${days > 1 ? "s" : ""} ago`;
+  };
+
+  const describe = (p) => {
+    const rooms = p.summary?.roomCount ?? 0;
+    const floors = p.summary?.floors ?? 1;
+    return `${p.summary?.designType || "Residential"} • ${rooms} rooms • ${floors} floor${floors > 1 ? "s" : ""}`;
+  };
+
+  const visibleProjects = projects.filter((p) => {
+    if (activeTab === "Ongoing") return p.status === "Ongoing";
+    if (activeTab === "Completed") return p.status === "Completed";
+    if (activeTab === "Favourites") return p.favourite;
+    return true;
+  });
+
+  // Update the screen first; undo it if the server refuses.
+  const patchProject = async (id, changes) => {
+    const before = projects;
+    setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...changes } : p)));
+    try {
+      await updateProject(id, changes);
+    } catch (err) {
+      setProjects(before);
+      alert(err.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Delete this project? This can't be undone.")) return;
+    try {
+      await deleteProject(id);
+      setProjects((prev) => prev.filter((p) => p.id !== id));
+    } catch (err) {
+      alert(err.message);
+    }
+  };
 
   return (
     <div
@@ -114,7 +176,7 @@ const Dashboard = () => {
                     darkMode ? "text-zinc-50" : "text-[#1D3523]"
                   }`}
                 >
-                  Welcome Back, Sneha
+                  Welcome Back, {user?.username || "User"}
                 </h1>
               </div>
 
@@ -128,16 +190,17 @@ const Dashboard = () => {
             </div>
 
             {/* NEW PROJECT ACTION BUTTON */}
-            <button
-              className={`h-[42px] px-5 rounded-xl flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider uppercase transition-all duration-300 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shrink-0 ${
-                darkMode
-                  ? "bg-emerald-500 text-zinc-950 hover:bg-emerald-400 font-extrabold"
-                  : "bg-[#223B1F] text-white hover:bg-[#1A2E18]"
-              }`}
-            >
-              <FiPlus className="text-sm stroke-[3]" />
-              <span>New Project</span>
-            </button>
+<button
+  onClick={() => navigate("/workspace")}
+  className={`h-[42px] px-5 rounded-xl flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider uppercase transition-all duration-300 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shrink-0 ${
+    darkMode
+      ? "bg-emerald-500 text-zinc-950 hover:bg-emerald-400 font-extrabold"
+      : "bg-[#223B1F] text-white hover:bg-[#1A2E18]"
+  }`}
+>
+  <FiPlus className="text-sm stroke-[3]" />
+  <span>New Project</span>
+</button>
           </div>
 
           {/* THE DIVIDER LINE */}
@@ -181,6 +244,7 @@ const Dashboard = () => {
 
               {/* CREATIVE EMPTY ACTION TILE */}
               <div
+                onClick={() => navigate("/workspace")}
                 className={`group aspect-square rounded-[24px] border border-dashed flex flex-col items-center justify-center text-center p-6 transition-all duration-300 cursor-pointer backdrop-blur-sm ${
                   darkMode
                     ? "border-zinc-800 bg-zinc-900/20 hover:bg-zinc-900/40 hover:border-emerald-500/40"
@@ -214,12 +278,36 @@ const Dashboard = () => {
                 </p>
               </div>
 
-              {/* CARD MAPPING STREAM LAYER */}
-              {samples.map((project) => (
+              {/* SAVED PROJECTS */}
+              {loadingProjects && (
+                <p className={`col-span-full text-sm ${darkMode ? "text-zinc-500" : "text-[#667267]"}`}>
+                  Loading your projects...
+                </p>
+              )}
+
+              {loadError && (
+                <p className="col-span-full text-sm text-red-400">{loadError}</p>
+              )}
+
+              {!loadingProjects && !loadError && visibleProjects.length === 0 && (
+                <p className={`col-span-full text-sm ${darkMode ? "text-zinc-500" : "text-[#667267]"}`}>
+                  {projects.length === 0
+                    ? "No saved projects yet. Generate a plan in the workspace and press Save."
+                    : "Nothing in this tab yet."}
+                </p>
+              )}
+
+              {visibleProjects.map((p) => (
                 <ProjectCard
-                  key={project.id}
-                  data={project}
+                  key={p.id}
+                  data={{ ...p, desc: describe(p), time: timeAgo(p.updatedAt) }}
                   darkMode={darkMode}
+                  onOpen={() => navigate(`/workspace?project=${p.id}`)}
+                  onDelete={() => handleDelete(p.id)}
+                  onToggleFavourite={() => patchProject(p.id, { favourite: !p.favourite })}
+                  onToggleStatus={() =>
+                    patchProject(p.id, { status: p.status === "Completed" ? "Ongoing" : "Completed" })
+                  }
                 />
               ))}
             </div>
